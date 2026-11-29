@@ -1,9 +1,9 @@
 const { cmd } = require('../command');
 const axios = require('axios');
 const FormData = require('form-data');
-const { downloadContentFromMessage } = require('@whiskeysockets/baileys');
 
 async function getQuotedImageBuffer(mek) {
+    const { downloadContentFromMessage } = await import('@whiskeysockets/baileys');
     const quoted = mek.message?.extendedTextMessage?.contextInfo?.quotedMessage;
     const target = quoted?.imageMessage ? quoted : (mek.message?.imageMessage ? mek.message : null);
     if (!target?.imageMessage) return null;
