@@ -41,7 +41,8 @@ const COMMAND_SECTIONS = [
             { cmd: 'jid',       args: '',               desc: 'Show user or group JID' },
             { cmd: 'owner',     args: '',               desc: 'Developer & owner contact' },
             { cmd: 'speed',     args: '',               desc: 'System RAM & CPU speeds' },
-            { cmd: 'me',        args: '',               desc: 'Mention bot in DM/group' }
+            { cmd: 'me',        args: '',               desc: 'Mention bot in DM/group' },
+            { cmd: 'getpp',     args: '@user',          desc: 'Get profile picture (DM/Group)' }
         ]
     },
     {
@@ -99,7 +100,8 @@ const COMMAND_SECTIONS = [
             { cmd: 'to3d',      args: '(reply img)',   desc: '3D avatar render' },
             { cmd: 'tomanga',   args: '(reply img)',   desc: 'Manga line art' },
             { cmd: 'faceswap',  args: '(reply img)',   desc: 'AI face swap' },
-            { cmd: 'colorize',  args: '(reply img)',   desc: 'Colorize B&W photo' }
+            { cmd: 'colorize',  args: '(reply img)',   desc: 'Colorize B&W photo' },
+            { cmd: 'shazam',    args: '(reply audio/vid)', desc: 'Identify song from audio' }
         ]
     },
     {
@@ -123,10 +125,7 @@ const COMMAND_SECTIONS = [
             { cmd: 'bass',      args: '(reply audio)',    desc: 'Bass boosted audio' },
             { cmd: 'slow',      args: '(reply audio)',    desc: 'Slowed reverb audio' },
             { cmd: 'robot',     args: '(reply audio)',    desc: 'Robot voice filter' },
-            { cmd: 'trim',      args: '<start> <end>',   desc: 'Trim video/audio clip' },
-            { cmd: 'upscale',   args: '(reply img)',      desc: 'AI image upscaler' },
-            { cmd: 'shazam',    args: '(reply audio/vid)', desc: 'Identify song from audio' },
-            { cmd: 'getpp',     args: '@user',            desc: 'Get profile picture' }
+            { cmd: 'trim',      args: '<start> <end>',   desc: 'Trim video/audio clip' }
         ]
     },
     {
@@ -141,7 +140,8 @@ const COMMAND_SECTIONS = [
             { cmd: 'balogo',     args: '<text|text>',  desc: 'Blue Archive logo' },
             { cmd: 'fakestory',  args: '<text>',       desc: 'Fake status generator' },
             { cmd: 'faketweet',  args: '<text>',       desc: 'Fake Twitter tweet' },
-            { cmd: 'math',       args: '(reply img)',  desc: 'Math solver canvas' }
+            { cmd: 'math',       args: '(reply img)',  desc: 'Math solver canvas' },
+            { cmd: 'upscale',    args: '(reply img)',  desc: 'AI image HD upscaler' }
         ]
     },
     {
@@ -195,7 +195,9 @@ const COMMAND_SECTIONS = [
             { cmd: 'goodbye',     args: 'on/off',     desc: 'Farewell goodbye message' },
             { cmd: 'active',      args: '',           desc: 'Show member activity stats' },
             { cmd: 'tagadmin',    args: '<msg>',      desc: 'Tag all group admins' },
-            { cmd: 'totag',       args: '<msg>',      desc: 'Invisible tag all members' }
+            { cmd: 'totag',       args: '<msg>',      desc: 'Invisible tag all members' },
+            { cmd: 'antidltmsg',  args: 'on/off/chat/owner/sudo/all', desc: 'Anti-delete message routing' },
+            { cmd: 'events',      args: 'on/off',     desc: 'Group promote/demote events' }
         ]
     },
     {
@@ -220,8 +222,6 @@ const COMMAND_SECTIONS = [
             { cmd: 'unblock',       args: '@user',            desc: 'Unblock user' },
             { cmd: 'blockchat',     args: '',                 desc: 'Mute bot in this chat' },
             { cmd: 'restart',       args: '',                 desc: 'Reboot bot process' },
-            { cmd: 'antidltmsg',    args: 'on/off/chat/owner/sudo/all', desc: 'Anti-delete message routing' },
-            { cmd: 'events',        args: 'on/off',           desc: 'Group promote/demote events' },
             { cmd: 'hatch',         args: '<number>',         desc: 'Spawn a sub-bot (pairing)' },
             { cmd: 'delhatch',      args: '',                 desc: 'Kill running sub-bot' },
             { cmd: 'autostatus',    args: 'on/off',           desc: 'Auto-view & react statuses' },
