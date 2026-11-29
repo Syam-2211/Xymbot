@@ -41,8 +41,7 @@
     "youtube-dl-exec": "^3.1.13",
     "yt-search": "^2.13.1",
     "ytdl-core": "^4.11.5",
-    "form-data": "^4.0.0",
-    "shazam-api": "^1.0.0"
+    "form-data": "^4.0.0"
   },
   "engines": {
     "node": ">=20.0.0"
