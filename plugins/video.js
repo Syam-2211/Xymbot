@@ -1,11 +1,9 @@
 const { cmd } = require('../command');
 const yts = require('yt-search');
-const ytdl = require('@distube/ytdl-core');
 const axios = require('axios');
-const fs = require('fs');
-const path = require('path');
+const { downloadBuffer, ytdlpDownload, cobaltDownload } = require('../lib/dlHelper');
 
-async function getVideoApi(url) {
+async function getVideoApiBuffer(url) {
     const apis = [
         `https://api.vreden.web.id/api/ytmp4?url=${encodeURIComponent(url)}`,
         `https://api.davidcyriltech.my.id/download/ytmp4?url=${encodeURIComponent(url)}`,
@@ -17,7 +15,7 @@ async function getVideoApi(url) {
         try {
             const { data } = await axios.get(api, { timeout: 20000 });
             const dl = data?.result?.download?.url || data?.result?.downloadUrl || data?.result?.url || data?.result?.download_url || data?.data?.download || data?.data?.dl || data?.result?.download;
-            if (dl) return dl;
+            if (dl) return await downloadBuffer(dl);
         } catch (_) {}
     }
     return null;
@@ -25,91 +23,88 @@ async function getVideoApi(url) {
 
 cmd({
     pattern: "video",
-    alias: ["mp4", "v", "ytv"],
+    alias: ["mp4", "v", "ytv", "ytmp4"],
     react: "🎥",
     desc: global.LANG?.scrapers?.VIDEO_DESC || "Download a video",
     category: "scrapers",
     filename: __filename
 },
-async (conn, mek, m, { from, quoted, body, isCmd, command, args, q, isGroup, sender, reply }) => {
+async (conn, mek, m, { from, q, reply }) => {
     try {
-        if (!q) return reply(global.LANG?.scrapers?.NEED_VIDEO || "Please provide a video name!");
+        if (!q) return reply(global.LANG?.scrapers?.NEED_VIDEO || "Please provide a video name or YouTube link!");
 
-        reply(global.LANG?.scrapers?.SEARCHING || "🔍 Searching...");
+        await reply(global.LANG?.scrapers?.SEARCHING || "🔍 Searching...");
 
-        const search = await yts(q);
-        const data = search.all[0];
-        if (!data) return reply("❌ No results found for your query.");
-        const url = data.url;
+        const isUrl = /^https?:\/\/(www\.)?(youtube\.com|youtu\.be)\//i.test(q);
+        let url = q;
+        let title = "YouTube Video";
+        let duration = "";
+        let views = "";
+        let thumb = null;
 
-        let caption = `
-*${global.LANG?.scrapers?.YTS_RESULTS || "YOUTUBE VIDEO DOWNLOADER"}*
+        if (!isUrl) {
+            const search = await yts(q);
+            const data = search.all?.[0];
+            if (!data) return reply("❌ No results found for your query.");
+            url = data.url;
+            title = data.title;
+            duration = data.timestamp;
+            views = data.views;
+            thumb = data.thumbnail;
+        }
 
-*Title:* ${data.title}
-*Duration:* ${data.timestamp}
-*Views:* ${data.views}
-*URL:* ${data.url}
+        const caption = [
+            `*${global.LANG?.scrapers?.YTS_RESULTS || "YOUTUBE VIDEO DOWNLOADER"}*`,
+            ``,
+            `*Title:* ${title}`,
+            duration ? `*Duration:* ${duration}` : null,
+            views ? `*Views:* ${views}` : null,
+            `*URL:* ${url}`,
+            ``,
+            `*${global.LANG?.scrapers?.UPLOADING_SONG || "Downloading video..."}*`
+        ].filter(Boolean).join('\n');
 
-*${global.LANG?.scrapers?.UPLOADING_SONG || "Downloading video..."}*
-`.trim();
+        if (thumb) {
+            await conn.sendMessage(from, { image: { url: thumb }, caption }, { quoted: mek }).catch(() => {});
+        } else {
+            await reply(caption);
+        }
 
-        await conn.sendMessage(from, { 
-            image: { url: data.thumbnail }, 
-            caption: caption 
+        let videoBuf = null;
+
+        // Attempt 1: yt-dlp (youtube-dl-exec)
+        try {
+            videoBuf = await ytdlpDownload(url, { audioOnly: false });
+        } catch (e) {
+            console.warn('[Video] yt-dlp failed:', e.message);
+        }
+
+        // Attempt 2: Cobalt API
+        if (!videoBuf) {
+            try {
+                videoBuf = await cobaltDownload(url, { isAudio: false });
+            } catch (e) {
+                console.warn('[Video] Cobalt failed:', e.message);
+            }
+        }
+
+        // Attempt 3: Fallback APIs (downloaded as Buffer)
+        if (!videoBuf) {
+            videoBuf = await getVideoApiBuffer(url);
+        }
+
+        if (!videoBuf) {
+            return reply("❌ Could not download video right now. All download servers are busy or blocked.");
+        }
+
+        await conn.sendMessage(from, {
+            video: videoBuf,
+            mimetype: "video/mp4",
+            caption: `🎥 *${title}*`
         }, { quoted: mek });
 
-        let downloaded = false;
-
-        // Attempt 1: Direct ytdl stream
-        try {
-            const stream = ytdl(url, { filter: (format) => format.container === 'mp4' && format.hasAudio && format.hasVideo });
-            let tmpFile = path.join(__dirname, '../tmp', `${Date.now()}.mp4`);
-            
-            if (!fs.existsSync(path.join(__dirname, '../tmp'))) {
-                fs.mkdirSync(path.join(__dirname, '../tmp'), { recursive: true });
-            }
-
-            const writeStream = fs.createWriteStream(tmpFile);
-
-            await new Promise((resolve, reject) => {
-                stream.pipe(writeStream);
-                stream.on('error', reject);
-                writeStream.on('finish', resolve);
-                writeStream.on('error', reject);
-            });
-
-            if (fs.existsSync(tmpFile) && fs.statSync(tmpFile).size > 1024) {
-                await conn.sendMessage(from, { 
-                    video: fs.readFileSync(tmpFile), 
-                    caption: `🎥 *${data.title}*\n> Powered by ${global.botName || 'XYMBOT'}`,
-                    mimetype: "video/mp4" 
-                }, { quoted: mek });
-                try { fs.unlinkSync(tmpFile); } catch (_) {}
-                downloaded = true;
-            }
-        } catch (streamErr) {
-            console.warn('ytdl video stream failed, attempting fallback API:', streamErr.message);
-        }
-
-        // Attempt 2: Fallback API if ytdl is blocked by YouTube
-        if (!downloaded) {
-            const fallbackVideoUrl = await getVideoApi(url);
-            if (fallbackVideoUrl) {
-                await conn.sendMessage(from, { 
-                    video: { url: fallbackVideoUrl }, 
-                    caption: `🎥 *${data.title}*\n> Powered by ${global.botName || 'XYMBOT'}`,
-                    mimetype: "video/mp4" 
-                }, { quoted: mek });
-                downloaded = true;
-            }
-        }
-
-        if (!downloaded) {
-            reply("❌ Failed to download video. YouTube is currently rate-limiting this request. Please try again in a few moments.");
-        }
-
     } catch (e) {
-        console.error(e);
-        reply("❌ Error processing request. YouTube may be blocking downloads right now.");
+        console.error('[Video Error]:', e);
+        reply("❌ Error: " + e.message);
     }
 });

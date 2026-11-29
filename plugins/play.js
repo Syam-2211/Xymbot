@@ -1,11 +1,9 @@
 const { cmd } = require('../command');
 const yts = require('yt-search');
-const ytdl = require('@distube/ytdl-core');
 const axios = require('axios');
-const fs = require('fs');
-const path = require('path');
+const { downloadBuffer, ytdlpDownload, cobaltDownload } = require('../lib/dlHelper');
 
-async function getAudioApi(url) {
+async function getAudioApiBuffer(url) {
     const apis = [
         `https://api.vreden.web.id/api/ytmp3?url=${encodeURIComponent(url)}`,
         `https://api.davidcyriltech.my.id/download/ytmp3?url=${encodeURIComponent(url)}`,
@@ -17,7 +15,7 @@ async function getAudioApi(url) {
         try {
             const { data } = await axios.get(api, { timeout: 15000 });
             const dl = data?.result?.download?.url || data?.result?.downloadUrl || data?.result?.url || data?.result?.download_url || data?.data?.download || data?.data?.dl || data?.result?.download;
-            if (dl) return dl;
+            if (dl) return await downloadBuffer(dl);
         } catch (_) {}
     }
     return null;
@@ -31,85 +29,82 @@ cmd({
     category: "scrapers",
     filename: __filename
 },
-async (conn, mek, m, { from, quoted, body, isCmd, command, args, q, isGroup, sender, reply }) => {
+async (conn, mek, m, { from, q, reply }) => {
     try {
-        if (!q) return reply(global.LANG?.scrapers?.NEED_TEXT_SONG || "Please provide a song name!");
+        if (!q) return reply(global.LANG?.scrapers?.NEED_TEXT_SONG || "Please provide a song name or YouTube link!");
 
-        reply(global.LANG?.scrapers?.SEARCHING || "🔍 Searching...");
+        await reply(global.LANG?.scrapers?.SEARCHING || "🔍 Searching...");
 
-        const search = await yts(q);
-        const data = search.all[0];
-        if (!data) return reply("❌ No results found for your query.");
-        const url = data.url;
+        const isUrl = /^https?:\/\/(www\.)?(youtube\.com|youtu\.be)\//i.test(q);
+        let url = q;
+        let title = "YouTube Audio";
+        let duration = "";
+        let views = "";
+        let thumb = null;
 
-        let caption = `
-*${global.LANG?.scrapers?.YTS_RESULTS || "YOUTUBE DOWNLOADER"}*
+        if (!isUrl) {
+            const search = await yts(q);
+            const data = search.all?.[0];
+            if (!data) return reply("❌ No results found for your query.");
+            url = data.url;
+            title = data.title;
+            duration = data.timestamp;
+            views = data.views;
+            thumb = data.thumbnail;
+        }
 
-*Title:* ${data.title}
-*Duration:* ${data.timestamp}
-*Views:* ${data.views}
-*URL:* ${data.url}
+        const caption = [
+            `*${global.LANG?.scrapers?.YTS_RESULTS || "YOUTUBE DOWNLOADER"}*`,
+            ``,
+            `*Title:* ${title}`,
+            duration ? `*Duration:* ${duration}` : null,
+            views ? `*Views:* ${views}` : null,
+            `*URL:* ${url}`,
+            ``,
+            `*${global.LANG?.scrapers?.UPLOADING_SONG || "Downloading audio..."}*`
+        ].filter(Boolean).join('\n');
 
-*${global.LANG?.scrapers?.UPLOADING_SONG || "Downloading audio..."}*
-`.trim();
+        if (thumb) {
+            await conn.sendMessage(from, { image: { url: thumb }, caption }, { quoted: mek }).catch(() => {});
+        } else {
+            await reply(caption);
+        }
+
+        let audioBuf = null;
+
+        // Attempt 1: yt-dlp (youtube-dl-exec)
+        try {
+            audioBuf = await ytdlpDownload(url, { audioOnly: true });
+        } catch (e) {
+            console.warn('[Play] yt-dlp failed:', e.message);
+        }
+
+        // Attempt 2: Cobalt API
+        if (!audioBuf) {
+            try {
+                audioBuf = await cobaltDownload(url, { isAudio: true });
+            } catch (e) {
+                console.warn('[Play] Cobalt failed:', e.message);
+            }
+        }
+
+        // Attempt 3: Fallback APIs (downloaded as Buffer)
+        if (!audioBuf) {
+            audioBuf = await getAudioApiBuffer(url);
+        }
+
+        if (!audioBuf) {
+            return reply("❌ Could not download audio right now. All download servers are busy or blocked.");
+        }
 
         await conn.sendMessage(from, {
-            image: { url: data.thumbnail },
-            caption: caption
+            audio: audioBuf,
+            mimetype: "audio/mpeg",
+            ptt: false
         }, { quoted: mek });
 
-        let downloaded = false;
-
-        // Attempt 1: Direct ytdl stream
-        try {
-            const stream = ytdl(url, { filter: 'audioonly', quality: 'highestaudio' });
-            let tmpFile = path.join(__dirname, '../tmp', `${Date.now()}.mp3`);
-
-            if (!fs.existsSync(path.join(__dirname, '../tmp'))) {
-                fs.mkdirSync(path.join(__dirname, '../tmp'), { recursive: true });
-            }
-
-            const writeStream = fs.createWriteStream(tmpFile);
-            
-            await new Promise((resolve, reject) => {
-                stream.pipe(writeStream);
-                stream.on('error', reject);
-                writeStream.on('finish', resolve);
-                writeStream.on('error', reject);
-            });
-
-            if (fs.existsSync(tmpFile) && fs.statSync(tmpFile).size > 1024) {
-                await conn.sendMessage(from, {
-                    audio: fs.readFileSync(tmpFile),
-                    mimetype: "audio/mp4",
-                    ptt: false
-                }, { quoted: mek });
-                try { fs.unlinkSync(tmpFile); } catch (_) {}
-                downloaded = true;
-            }
-        } catch (streamErr) {
-            console.warn('ytdl stream failed, attempting fallback API:', streamErr.message);
-        }
-
-        // Attempt 2: Fallback API if ytdl is blocked by YouTube
-        if (!downloaded) {
-            const fallbackAudioUrl = await getAudioApi(url);
-            if (fallbackAudioUrl) {
-                await conn.sendMessage(from, {
-                    audio: { url: fallbackAudioUrl },
-                    mimetype: "audio/mp4",
-                    ptt: false
-                }, { quoted: mek });
-                downloaded = true;
-            }
-        }
-
-        if (!downloaded) {
-            reply("❌ Failed to download audio. YouTube is currently rate-limiting this request. Please try again in a few moments.");
-        }
-
     } catch (e) {
-        console.error(e);
-        reply("❌ Error processing request. YouTube may be blocking downloads right now.");
+        console.error('[Play Error]:', e);
+        reply("❌ Error: " + e.message);
     }
 });
