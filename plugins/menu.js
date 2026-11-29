@@ -206,6 +206,8 @@ const COMMAND_SECTIONS = [
         emoji: '👑',
         commands: [
             { cmd: 'setbotname',    args: '<name>',           desc: 'Change bot display name' },
+            { cmd: 'setalive',      args: '<template>',       desc: 'Customize .alive message' },
+            { cmd: 'getalive',      args: '',                 desc: 'View saved .alive template' },
             { cmd: 'setownername',  args: '<name>',           desc: 'Change owner display name' },
             { cmd: 'setprefix',     args: '<char>',           desc: 'Change command prefix' },
             { cmd: 'setowner',      args: '<number>',         desc: 'Change owner number' },
