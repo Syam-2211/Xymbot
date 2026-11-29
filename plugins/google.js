@@ -1,61 +1,56 @@
 const { cmd } = require('../command');
-const { exec } = require('child_process');
+const axios = require('axios');
 
 cmd({
     pattern: "google",
     alias: ["search", "find", "gsearch"],
     react: "🔍",
-    desc: "Search Google in real-time",
+    desc: "Search Google/Web in real-time",
     category: "search",
     filename: __filename
 },
 async (conn, mek, m, { from, q, reply }) => {
     try {
-        if (!q) return reply("⚠️ What do you want to search?\nExample: *.google today gold rate in kerala* or *.google latest tech news*");
+        if (!q) return reply("⚠️ What do you want to search?\nExample: *.google today gold rate in kerala*");
 
-        reply("🔍 *Searching Google...*");
-
+        await reply("🔍 *Searching...*");
         const botName = global.botName || "XYMBOT";
-        const queryObj = JSON.stringify({ q: q.trim(), num: 5 });
-        // Safe execution using JSON query flag
-        const escapedQuery = JSON.stringify(queryObj);
-        const command = `monid run -p litescrape -e /google/search --query ${escapedQuery} -w -j`;
 
-        exec(command, { timeout: 25000, maxBuffer: 1024 * 1024 }, async (error, stdout, stderr) => {
-            if (error) {
-                console.error('[Google Search Error]:', error.message);
-                return reply("❌ Failed to fetch search results. Please try again later.");
-            }
-
-            try {
-                const data = JSON.parse(stdout);
-                const results = data.output?.organic_results;
-
-                if (!results || results.length === 0) {
-                    return reply("❌ No search results found for: *" + q + "*");
-                }
-
-                let responseText = `🔍 *GOOGLE SEARCH RESULTS*\n*Query:* _${q}_\n\n`;
-
-                for (let i = 0; i < Math.min(results.length, 5); i++) {
-                    const item = results[i];
-                    responseText += `*${i + 1}. ${item.title}*\n`;
-                    if (item.snippet) responseText += `${item.snippet}\n`;
-                    if (item.link) responseText += `🔗 ${item.link}\n\n`;
-                }
-
-                responseText += `⚡ _Powered by ${botName}_\n> © 𝑆𝑌𝛥𝛭.3𝐹𝛸 • 複| xʏᴀᴍツ • 🤍⃞𝄟ꪶ𝐒͢ʏ᪳ᴀ͓ᴍ͎ ͢𝐒ᴇ͓ꪳʀ͎𖦻⃞🍓`;
-
-                await conn.sendMessage(from, { text: responseText.trim() }, { quoted: mek });
-
-            } catch (parseErr) {
-                console.error('[Monid JSON Parse Error]:', parseErr.message);
-                reply("⚠️ Received unexpected response while parsing search data.");
+        // Use DuckDuckGo Instant Answer + HTML Lite fallback
+        const { data } = await axios.get(`https://html.duckduckgo.com/html/?q=${encodeURIComponent(q.trim())}`, {
+            timeout: 15000,
+            headers: {
+                'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36'
             }
         });
 
+        const results = [];
+        const regex = /<a[^>]*class="result__a"[^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>[\s\S]*?<a[^>]*class="result__snippet"[^>]*>([\s\S]*?)<\/a>/gi;
+        let match;
+        while ((match = regex.exec(data)) !== null && results.length < 5) {
+            const url = decodeURIComponent(match[1].replace(/^\/\/duckduckgo\.com\/l\/\?uddg=/, '').split('&')[0]);
+            const title = match[2].replace(/<[^>]+>/g, '').trim();
+            const snippet = match[3].replace(/<[^>]+>/g, '').trim();
+            if (title && url.startsWith('http')) {
+                results.push({ title, url, snippet });
+            }
+        }
+
+        if (!results.length) {
+            return reply(`❌ No search results found for: *${q}*`);
+        }
+
+        let text = `🔍 *WEB SEARCH RESULTS*\n📌 *Query:* ${q}\n\n`;
+        results.forEach((r, i) => {
+            text += `*${i + 1}. ${r.title}*\n`;
+            if (r.snippet) text += `${r.snippet}\n`;
+            text += `🔗 ${r.url}\n\n`;
+        });
+        text += `> Powered by ${botName}`;
+
+        await conn.sendMessage(from, { text }, { quoted: mek });
     } catch (e) {
-        console.error('Search Command Error:', e);
-        reply("❌ Error processing search request.");
+        console.error('[Google Search Error]:', e.message);
+        reply("❌ Failed to fetch search results. Please try again.");
     }
 });

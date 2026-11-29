@@ -3,7 +3,11 @@ const fs = require('fs');
 const path = require('path');
 const os = require('os');
 const { execFile } = require('child_process');
-const { downloadContentFromMessage } = require('@whiskeysockets/baileys');
+
+async function getDownloadContentFromMessage() {
+    const { downloadContentFromMessage } = await import('@whiskeysockets/baileys');
+    return downloadContentFromMessage;
+}
 
 function runFfmpeg(args) {
     return new Promise((resolve, reject) => {
@@ -12,6 +16,7 @@ function runFfmpeg(args) {
 }
 
 async function getMediaBuffer(mek) {
+    const downloadContentFromMessage = await getDownloadContentFromMessage();
     const quoted = mek.message?.extendedTextMessage?.contextInfo?.quotedMessage;
     const msg = quoted || mek.message;
     if (msg?.videoMessage) {

@@ -1,5 +1,9 @@
 const { cmd } = require('../command');
-const { downloadContentFromMessage } = require('@whiskeysockets/baileys');
+
+async function getDownloadContentFromMessage() {
+    const { downloadContentFromMessage } = await import('@whiskeysockets/baileys');
+    return downloadContentFromMessage;
+}
 
 cmd({
     pattern: 'tagadmin',
@@ -13,6 +17,7 @@ cmd({
         if (!isGroup) return reply('⚠️ This command works in groups only.');
 
         try {
+            const downloadContentFromMessage = await getDownloadContentFromMessage();
             const meta = await conn.groupMetadata(from);
             const admins = meta.participants.filter(p => p.admin === 'admin' || p.admin === 'superadmin');
             if (!admins.length) return reply('⚠️ No admins found in this group.');
@@ -46,6 +51,7 @@ cmd({
         if (!quoted) return reply('📢 Reply to a *sticker, photo, video, audio, or text* with `.totag`');
 
         try {
+            const downloadContentFromMessage = await getDownloadContentFromMessage();
             const meta = await conn.groupMetadata(from);
             const mentions = meta.participants.map(p => p.id);
 

@@ -2,17 +2,17 @@ const { cmd, commands } = require('../command');
 const fs = require('fs');
 const path = require('path');
 const pino = require('pino');
-const {
-    default: makeWASocket,
-    useMultiFileAuthState,
-    fetchLatestBaileysVersion,
-    makeCacheableSignalKeyStore,
-    DisconnectReason
-} = require('@whiskeysockets/baileys');
 
 if (!global.__hatchedBots) global.__hatchedBots = new Map();
 
 async function startSubBot(num, notifyConn, notifyJid, quotedMek) {
+    const {
+        default: makeWASocket,
+        useMultiFileAuthState,
+        fetchLatestBaileysVersion,
+        makeCacheableSignalKeyStore,
+        DisconnectReason
+    } = await import('@whiskeysockets/baileys');
     const cleanNum = num.replace(/\D/g, '');
     const authDir = path.join(__dirname, `../session_hatch_${cleanNum}`);
     if (!fs.existsSync(authDir)) fs.mkdirSync(authDir, { recursive: true });

@@ -1,4 +1,4 @@
-const { cmd } = require('../command');
+﻿const { cmd } = require('../command');
 const config = require('../config');
 const { runtime } = require('../lib/functions');
 
@@ -174,7 +174,6 @@ cmd({
 // ══════════════════════════════════════════════════════════════
 // .setalive — Quick shortcut
 // ══════════════════════════════════════════════════════════════
-const { cmd } = require('../command');
 const fs = require('fs');
 const path = require('path');
 

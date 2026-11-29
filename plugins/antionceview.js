@@ -1,5 +1,9 @@
 const { cmd } = require('../command');
-const { downloadContentFromMessage } = require('@whiskeysockets/baileys');
+
+async function getDownloadContentFromMessage() {
+    const { downloadContentFromMessage } = await import('@whiskeysockets/baileys');
+    return downloadContentFromMessage;
+}
 
 function unwrapViewOnce(quoted) {
     if (!quoted) return null;
@@ -35,6 +39,7 @@ function unwrapViewOnce(quoted) {
 }
 
 async function streamToBuffer(mediaMsg, mediaType) {
+    const downloadContentFromMessage = await getDownloadContentFromMessage();
     const stream = await downloadContentFromMessage(mediaMsg, mediaType);
     const chunks = [];
     for await (const chunk of stream) chunks.push(chunk);
