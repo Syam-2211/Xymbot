@@ -122,7 +122,11 @@ const COMMAND_SECTIONS = [
             { cmd: 'vv',        args: '(reply viewonce)', desc: 'Anti-viewonce grab' },
             { cmd: 'bass',      args: '(reply audio)',    desc: 'Bass boosted audio' },
             { cmd: 'slow',      args: '(reply audio)',    desc: 'Slowed reverb audio' },
-            { cmd: 'robot',     args: '(reply audio)',    desc: 'Robot voice filter' }
+            { cmd: 'robot',     args: '(reply audio)',    desc: 'Robot voice filter' },
+            { cmd: 'trim',      args: '<start> <end>',   desc: 'Trim video/audio clip' },
+            { cmd: 'upscale',   args: '(reply img)',      desc: 'AI image upscaler' },
+            { cmd: 'shazam',    args: '(reply audio/vid)', desc: 'Identify song from audio' },
+            { cmd: 'getpp',     args: '@user',            desc: 'Get profile picture' }
         ]
     },
     {
@@ -156,7 +160,13 @@ const COMMAND_SECTIONS = [
             { cmd: 'riddle',       args: '',        desc: 'Mind riddle question' },
             { cmd: 'joke',         args: '',        desc: 'Funny joke' },
             { cmd: 'quote',        args: '',        desc: 'Inspiring quotes' },
-            { cmd: 'meme',         args: '',        desc: 'Random comedy meme' }
+            { cmd: 'meme',         args: '',        desc: 'Random comedy meme' },
+            { cmd: 'quiz',         args: '',        desc: 'Start a 30-second trivia quiz' },
+            { cmd: 'ans',          args: '<A/B/C/D>', desc: 'Answer the active quiz' },
+            { cmd: 'quizscore',    args: '',        desc: 'Quiz score leaderboard' },
+            { cmd: 'truth',        args: '',        desc: 'Get a truth question' },
+            { cmd: 'dare',         args: '',        desc: 'Get a dare challenge' },
+            { cmd: 'tod',          args: '',        desc: 'Truth or Dare – random pick' }
         ]
     },
     {
@@ -182,7 +192,10 @@ const COMMAND_SECTIONS = [
             { cmd: 'warn',        args: '@user',      desc: 'Issue warning strike' },
             { cmd: 'resetwarn',   args: '@user',      desc: 'Clear member warnings' },
             { cmd: 'welcome',     args: 'on/off',     desc: 'New member greeting' },
-            { cmd: 'goodbye',     args: 'on/off',     desc: 'Farewell goodbye message' }
+            { cmd: 'goodbye',     args: 'on/off',     desc: 'Farewell goodbye message' },
+            { cmd: 'active',      args: '',           desc: 'Show member activity stats' },
+            { cmd: 'tagadmin',    args: '<msg>',      desc: 'Tag all group admins' },
+            { cmd: 'totag',       args: '<msg>',      desc: 'Invisible tag all members' }
         ]
     },
     {
@@ -206,7 +219,15 @@ const COMMAND_SECTIONS = [
             { cmd: 'block',         args: '@user',            desc: 'Block user from bot' },
             { cmd: 'unblock',       args: '@user',            desc: 'Unblock user' },
             { cmd: 'blockchat',     args: '',                 desc: 'Mute bot in this chat' },
-            { cmd: 'restart',       args: '',                 desc: 'Reboot bot process' }
+            { cmd: 'restart',       args: '',                 desc: 'Reboot bot process' },
+            { cmd: 'antidltmsg',    args: 'on/off/chat/owner/sudo/all', desc: 'Anti-delete message routing' },
+            { cmd: 'events',        args: 'on/off',           desc: 'Group promote/demote events' },
+            { cmd: 'hatch',         args: '<number>',         desc: 'Spawn a sub-bot (pairing)' },
+            { cmd: 'delhatch',      args: '',                 desc: 'Kill running sub-bot' },
+            { cmd: 'autostatus',    args: 'on/off',           desc: 'Auto-view & react statuses' },
+            { cmd: 'api',           args: '',                 desc: 'Show API usage telemetry' },
+            { cmd: 'emojireact',    args: 'on/off',           desc: 'Toggle emoji reaction on cmds' },
+            { cmd: 'del',           args: '(reply msg)',      desc: 'Force delete a message' }
         ]
     }
 ];

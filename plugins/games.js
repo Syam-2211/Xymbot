@@ -1,4 +1,4 @@
-const { cmd } = require('../command');
+﻿const { cmd } = require('../command');
 const axios = require('axios');
 
 // Game state in-memory
