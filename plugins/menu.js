@@ -229,7 +229,10 @@ const COMMAND_SECTIONS = [
             { cmd: 'autostatus',    args: 'on/off',           desc: 'Auto-view & react statuses' },
             { cmd: 'api',           args: '',                 desc: 'Show API usage telemetry' },
             { cmd: 'emojireact',    args: 'on/off',           desc: 'Toggle emoji reaction on cmds' },
-            { cmd: 'del',           args: '(reply msg)',      desc: 'Force delete a message' }
+            { cmd: 'del',           args: '(reply msg)',      desc: 'Force delete a message' },
+            { cmd: 'agent',         args: '<prompt>',         desc: 'AI build new .js plugin' },
+            { cmd: 'ncmd',          args: '(reply .js)',      desc: 'Install & hot-load plugin' },
+            { cmd: 'dcmd',          args: '<name>',           desc: 'Delete plugin & clean menu' }
         ]
     }
 ];
