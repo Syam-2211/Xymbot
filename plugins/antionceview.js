@@ -18,13 +18,13 @@ function unwrapViewOnce(quoted) {
 
     const target = voWrapper || quoted;
 
-    if (target.imageMessage && (voWrapper || target.imageMessage.viewOnce)) {
+    if (target.imageMessage) {
         return { type: 'image', content: target.imageMessage };
     }
-    if (target.videoMessage && (voWrapper || target.videoMessage.viewOnce)) {
+    if (target.videoMessage) {
         return { type: 'video', content: target.videoMessage };
     }
-    if (target.audioMessage && (voWrapper || target.audioMessage.viewOnce)) {
+    if (target.audioMessage) {
         return { type: 'audio', content: target.audioMessage };
     }
     // WhatsApp Nov 2026 View-Once Text support
@@ -46,6 +46,34 @@ async function streamToBuffer(mediaMsg, mediaType) {
     return Buffer.concat(chunks);
 }
 
+if (!global.__vvCache) global.__vvCache = new Map();
+
+function ensureVvCache(conn) {
+    if (conn.__vvCacheBound) return;
+    conn.__vvCacheBound = true;
+    conn.ev.on('messages.upsert', async ({ messages }) => {
+        for (const msg of messages) {
+            try {
+                const id = msg.key?.id;
+                const mContent = msg.message;
+                if (!id || !mContent) continue;
+                const extracted = unwrapViewOnce(mContent);
+                if (!extracted || extracted.type === 'text') continue;
+                const isVo = !!(mContent.viewOnceMessageV2 || mContent.viewOnceMessageV2Extension || mContent.viewOnceMessage || extracted.content?.viewOnce);
+                if (!isVo) continue;
+                const buf = await streamToBuffer(extracted.content, extracted.type);
+                if (buf && buf.length > 0) {
+                    if (global.__vvCache.size >= 100) {
+                        const firstKey = global.__vvCache.keys().next().value;
+                        global.__vvCache.delete(firstKey);
+                    }
+                    global.__vvCache.set(id, { type: extracted.type, buffer: buf, caption: extracted.content.caption || '', mimetype: extracted.content.mimetype });
+                }
+            } catch (_) {}
+        }
+    });
+}
+
 cmd({
     pattern: 'vv',
     alias: ['viewonce', 'antivv'],
@@ -55,12 +83,23 @@ cmd({
     filename: __filename
 },
     async (conn, mek, m, { from, reply }) => {
+        ensureVvCache(conn);
         try {
             const contextInfo = mek.message?.extendedTextMessage?.contextInfo;
             const quoted = contextInfo?.quotedMessage;
+            const stanzaId = contextInfo?.stanzaId;
 
             if (!quoted) {
                 return reply('👁️ Reply to a *View-Once* photo, video, audio, or text with *.vv*');
+            }
+
+            // 1. Check cached view-once media first (works even if already opened!)
+            if (stanzaId && global.__vvCache.has(stanzaId)) {
+                const cached = global.__vvCache.get(stanzaId);
+                const cap = cached.caption ? `👁️ *View-Once Unlocked*\n\n${cached.caption}` : '👁️ *View-Once Unlocked*';
+                if (cached.type === 'image') return await conn.sendMessage(from, { image: cached.buffer, caption: cap }, { quoted: mek });
+                if (cached.type === 'video') return await conn.sendMessage(from, { video: cached.buffer, caption: cap }, { quoted: mek });
+                if (cached.type === 'audio') return await conn.sendMessage(from, { audio: cached.buffer, mimetype: cached.mimetype || 'audio/ogg; codecs=opus', ptt: true }, { quoted: mek });
             }
 
             const extracted = unwrapViewOnce(quoted);

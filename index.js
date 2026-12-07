@@ -895,9 +895,7 @@ conn.ev.on('messages.upsert', async (chatUpdate) => {
             // ─── ANTI-DELETE (ALL CHATS & ALL MEDIA) ─────────────────────────────
             const protoMsg = m.message?.protocolMessage;
             if (protoMsg && protoMsg.type === 0 && protoMsg.key?.id) {
-                const isGroupChat = m.key.remoteJid?.endsWith('@g.us');
-                const groupChat = isGroupChat ? getChatSettings(m.key.remoteJid) : null;
-                const enabled = global.antiDeleteEnabled !== false && (!isGroupChat || groupChat?.antidelete || global.antiDeleteTarget !== 'chat');
+                const enabled = global.antiDeleteEnabled !== false;
                 if (enabled && !botSentIds.has(protoMsg.key.id)) {
                     const cached = messageCache.get(protoMsg.key.id);
                     if (cached) {
