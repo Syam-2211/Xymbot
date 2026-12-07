@@ -38,12 +38,22 @@ function unwrapViewOnce(quoted) {
     return null;
 }
 
-async function streamToBuffer(mediaMsg, mediaType) {
-    const downloadContentFromMessage = await getDownloadContentFromMessage();
-    const stream = await downloadContentFromMessage(mediaMsg, mediaType);
-    const chunks = [];
-    for await (const chunk of stream) chunks.push(chunk);
-    return Buffer.concat(chunks);
+async function streamToBuffer(mediaMsg, mediaType, conn, fullMek) {
+    try {
+        const downloadContentFromMessage = await getDownloadContentFromMessage();
+        const stream = await downloadContentFromMessage(mediaMsg, mediaType);
+        const chunks = [];
+        for await (const chunk of stream) chunks.push(chunk);
+        const buf = Buffer.concat(chunks);
+        if (buf.length > 0) return buf;
+    } catch (_) {}
+
+    if (conn && fullMek) {
+        const { downloadMediaMessage } = await import('@whiskeysockets/baileys');
+        const buf = await downloadMediaMessage(fullMek, 'buffer', {}, { reuploadRequest: conn.updateMediaMessage });
+        if (buf && buf.length > 0) return buf;
+    }
+    throw new Error('Empty media buffer');
 }
 
 if (!global.__vvCache) global.__vvCache = new Map();
@@ -113,7 +123,10 @@ cmd({
                 }, { quoted: mek });
             }
 
-            const buffer = await streamToBuffer(extracted.content, extracted.type);
+            const buffer = await streamToBuffer(extracted.content, extracted.type, conn, {
+                key: { remoteJid: from, id: stanzaId || mek.key.id, fromMe: false },
+                message: quoted
+            });
             const caption = extracted.content.caption
                 ? `👁️ *View-Once Unlocked*\n\n${extracted.content.caption}`
                 : '👁️ *View-Once Unlocked*';
