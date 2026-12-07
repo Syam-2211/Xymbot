@@ -125,7 +125,8 @@ const COMMAND_SECTIONS = [
             { cmd: 'bass',      args: '(reply audio)',    desc: 'Bass boosted audio' },
             { cmd: 'slow',      args: '(reply audio)',    desc: 'Slowed reverb audio' },
             { cmd: 'robot',     args: '(reply audio)',    desc: 'Robot voice filter' },
-            { cmd: 'trim',      args: '<start> <end>',   desc: 'Trim video/audio clip' }
+            { cmd: 'trim',      args: '<start> <end>',   desc: 'Trim video/audio clip' },
+            { cmd: 'sr',        args: '<keyword>',       desc: 'Search stickers (EN/ML/Manglish)' }
         ]
     },
     {
