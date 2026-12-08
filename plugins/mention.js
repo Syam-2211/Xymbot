@@ -195,16 +195,16 @@ async function executeMentionResponse(conn, chatJid, quotedMsg, botNumber) {
                 if (savedReply.filePath && fs.existsSync(savedReply.filePath)) {
                     await conn.sendMessage(chatJid, {
                         audio: fs.readFileSync(savedReply.filePath),
-                        mimetype: 'audio/mp4',
-                        ptt: true,
+                        mimetype: 'audio/mpeg',
+                        ptt: false,
                         ...(adCtx ? { contextInfo: adCtx } : {})
                     }, { quoted: quotedMsg });
                     return;
                 } else if (savedReply.url) {
                     await conn.sendMessage(chatJid, {
                         audio: { url: savedReply.url },
-                        mimetype: 'audio/mp4',
-                        ptt: true,
+                        mimetype: 'audio/mpeg',
+                        ptt: false,
                         ...(adCtx ? { contextInfo: adCtx } : {})
                     }, { quoted: quotedMsg });
                     return;
@@ -253,8 +253,8 @@ async function executeMentionResponse(conn, chatJid, quotedMsg, botNumber) {
             const adCtx = buildBusinessAdContext(quotedMsg, botNumber, config);
             await conn.sendMessage(chatJid, {
                 audio: buffer,
-                mimetype: 'audio/mp4',
-                ptt: true,
+                mimetype: 'audio/mpeg',
+                ptt: false,
                 ...(adCtx ? { contextInfo: adCtx } : {})
             }, { quoted: quotedMsg });
             return;

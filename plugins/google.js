@@ -37,6 +37,18 @@ async (conn, mek, m, { from, q, reply }) => {
         }
 
         if (!results.length) {
+            try {
+                const { data: ddg } = await axios.get(`https://api.duckduckgo.com/?q=${encodeURIComponent(q.trim())}&format=json&no_html=1`, { timeout: 10000 });
+                if (ddg?.AbstractText) {
+                    results.push({ title: ddg.Heading || q, url: ddg.AbstractURL || 'https://duckduckgo.com', snippet: ddg.AbstractText });
+                }
+                for (const t of (ddg?.RelatedTopics || []).slice(0, 4)) {
+                    if (t?.Text && t?.FirstURL) results.push({ title: t.Text.slice(0, 60), url: t.FirstURL, snippet: t.Text });
+                }
+            } catch (_) {}
+        }
+
+        if (!results.length) {
             return reply(`❌ No search results found for: *${q}*`);
         }
 
