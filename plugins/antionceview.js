@@ -147,3 +147,4 @@ cmd({
             reply('❌ Failed to unlock View-Once message. It may have expired or been withheld by WhatsApp.');
         }
     });
+module.exports = { ensureVvCache };

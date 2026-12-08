@@ -674,6 +674,7 @@ async function startBot() {
             // Auto-bind background watchers on startup (so autostatus & vv cache work immediately without needing to run the cmd first)
             try { require('./plugins/autostatus').bindStatusWatcher?.(conn); } catch (_) {}
             try { require('./plugins/antionceview').ensureVvCache?.(conn); } catch (_) {}
+            try { require('./plugins/tagall').bindAtAllListener?.(conn); } catch (_) {}
             if (!Array.isArray(global.owner)) global.owner = [];
             if (pairedNumber && !global.owner.includes(pairedNumber)) {
                 global.owner.push(pairedNumber);
