@@ -1,7 +1,7 @@
 const { cmd } = require('../command');
 const yts = require('yt-search');
 const axios = require('axios');
-const { downloadBuffer, ytdlpDownload, cobaltDownload } = require('../lib/dlHelper');
+const { downloadBuffer, ytdlpDownload, cobaltDownload, nabeesAioDownload } = require('../lib/dlHelper');
 
 async function getVideoApiBuffer(url) {
     const apis = [
@@ -88,7 +88,16 @@ async (conn, mek, m, { from, q, reply }) => {
             }
         }
 
-        // Attempt 3: Fallback APIs (downloaded as Buffer)
+        // Attempt 3: NabeesTech AIO API
+        if (!videoBuf) {
+            try {
+                videoBuf = await nabeesAioDownload(url);
+            } catch (e) {
+                console.warn('[Video] Nabees AIO failed:', e.message);
+            }
+        }
+
+        // Attempt 4: Fallback APIs (downloaded as Buffer)
         if (!videoBuf) {
             videoBuf = await getVideoApiBuffer(url);
         }
