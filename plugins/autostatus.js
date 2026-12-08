@@ -98,3 +98,5 @@ cmd({
             `• \`.autostatus emoji 🔥\``
         );
     });
+
+module.exports = { bindStatusWatcher };

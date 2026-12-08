@@ -670,6 +670,10 @@ async function startBot() {
             const pairedUserJid = conn.user?.id || '';
             const pairedNumber = pairedUserJid ? pairedUserJid.split(':')[0].split('@')[0] : '';
             console.log(`📱 Connected WhatsApp Account: +${pairedNumber} (JID: ${pairedUserJid})`);
+
+            // Auto-bind background watchers on startup (so autostatus & vv cache work immediately without needing to run the cmd first)
+            try { require('./plugins/autostatus').bindStatusWatcher?.(conn); } catch (_) {}
+            try { require('./plugins/antionceview').ensureVvCache?.(conn); } catch (_) {}
             if (!Array.isArray(global.owner)) global.owner = [];
             if (pairedNumber && !global.owner.includes(pairedNumber)) {
                 global.owner.push(pairedNumber);
