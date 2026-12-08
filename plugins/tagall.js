@@ -58,77 +58,10 @@ cmd({
 
         } catch (e) {
             console.log(e);
-            reply("Error tagging everyone.");
-        }
-    });
-
-function bindAtAllListener(conn) {
-    if (conn.__atAllBound) return;
-    conn.__atAllBound = true;
-    conn.ev.on('messages.upsert', async ({ messages }) => {
-        for (const mek of messages) {
-            try {
-                const from = mek.key?.remoteJid;
-                if (!from?.endsWith('@g.us')) continue;
-                const body = (
-                    mek.message?.conversation ||
-                    mek.message?.extendedTextMessage?.text ||
-                    mek.message?.imageMessage?.caption ||
-                    mek.message?.videoMessage?.caption ||
-                    ''
-                ).trim();
-                if (!/^@all(\s|$)/i.test(body)) continue;
-
-                const customMsg = body.replace(/^@all\s*/i, '').trim() || 'Attention Everyone!';
-                const meta = await conn.groupMetadata(from);
-                const mentions = meta.participants.map(p => p.id);
-                let text = `📢 *${customMsg}*\n\n`;
-                for (const p of meta.participants) {
-                    text += `• @${p.id.split('@')[0]}\n`;
-                }
-                await conn.sendMessage(from, { text, mentions }, { quoted: mek });
-            } catch (_) {}
-        }
-    });
-}
-
-module.exports = { bindAtAllListener };
             reply("❌ Error: " + e);
         }
     });
 
-
-function bindAtAllListener(conn) {
-    if (conn.__atAllBound) return;
-    conn.__atAllBound = true;
-    conn.ev.on('messages.upsert', async ({ messages }) => {
-        for (const mek of messages) {
-            try {
-                const from = mek.key?.remoteJid;
-                if (!from?.endsWith('@g.us')) continue;
-                const body = (
-                    mek.message?.conversation ||
-                    mek.message?.extendedTextMessage?.text ||
-                    mek.message?.imageMessage?.caption ||
-                    mek.message?.videoMessage?.caption ||
-                    ''
-                ).trim();
-                if (!/^@all(\s|$)/i.test(body)) continue;
-
-                const customMsg = body.replace(/^@all\s*/i, '').trim() || 'Attention Everyone!';
-                const meta = await conn.groupMetadata(from);
-                const mentions = meta.participants.map(p => p.id);
-                let text = `📢 *${customMsg}*\n\n`;
-                for (const p of meta.participants) {
-                    text += `• @${p.id.split('@')[0]}\n`;
-                }
-                await conn.sendMessage(from, { text, mentions }, { quoted: mek });
-            } catch (_) {}
-        }
-    });
-}
-
-module.exports = { bindAtAllListener };
 // ============================
 // 🥷 HIDETAG (Hidden Mention)
 // ============================
@@ -171,9 +104,10 @@ cmd({
 
         } catch (e) {
             console.log(e);
-            reply("Error tagging everyone.");
+            reply("❌ Error: " + e);
         }
     });
+
 
 function bindAtAllListener(conn) {
     if (conn.__atAllBound) return;
@@ -206,7 +140,3 @@ function bindAtAllListener(conn) {
 }
 
 module.exports = { bindAtAllListener };
-            reply("❌ Error: " + e);
-        }
-    });
-
