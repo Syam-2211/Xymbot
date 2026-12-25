@@ -131,6 +131,21 @@ function isValidCreds(filePath) {
     }
 }
 
+function readSessionRecord(doc) {
+    const data = doc.sessionData || doc.sessionId;
+    if (!data.startsWith('v1.')) return data; // Support existing records during rollout.
+    const key = process.env.SESSION_ENCRYPTION_KEY || '';
+    if (!/^[a-f0-9]{64}$/i.test(key)) throw new Error('Missing session encryption key');
+    const parts = data.split('.');
+    if (parts.length !== 4) throw new Error('Invalid session record');
+    const [iv, tag, body] = parts.slice(1).map(part => Buffer.from(part, 'base64'));
+    if (iv.length !== 12 || tag.length !== 16) throw new Error('Invalid session record');
+    const decipher = require('node:crypto').createDecipheriv('aes-256-gcm', Buffer.from(key, 'hex'), iv);
+    decipher.setAAD(Buffer.from(doc.sessionName));
+    decipher.setAuthTag(tag);
+    return Buffer.concat([decipher.update(body), decipher.final()]).toString('utf8');
+}
+
 async function restoreSession() {
     const credsPath = path.join(sessionDir, 'creds.json');
     if (isValidCreds(credsPath)) {
@@ -151,7 +166,7 @@ async function restoreSession() {
     const mongoUri = process.env.MONGO_URI || process.env.MONGODB_URI;
     if (mongoUri) {
         try {
-            console.log(`🍃 Connecting to MongoDB to fetch session: "${sessionId}"...`);
+            console.log('Looking up the configured MongoDB session.');
             let mongoose;
             try {
                 mongoose = require('mongoose');
@@ -178,14 +193,19 @@ async function restoreSession() {
                 if (!doc) doc = await Session.findOne({ sessionId: 'XYMBOT~' + cleanName });
 
                 if (doc) {
-                    console.log(`✅ Found custom session "${doc.sessionName || sessionId}" in MongoDB!`);
-                    rawData = doc.sessionData || doc.sessionId;
+                    console.log('Found a saved session.');
+                    try {
+                        rawData = readSessionRecord(doc);
+                    } catch {
+                        console.error('Session could not be decrypted. Check SESSION_ENCRYPTION_KEY.');
+                        process.exit(1);
+                    }
                 } else {
-                    console.warn(`⚠️ Custom session "${sessionId}" was not found in MongoDB.`);
+                    console.warn('Configured session was not found.');
                 }
             }
         } catch (mErr) {
-            console.error('❌ MongoDB session lookup error:', mErr.message);
+            console.error('MongoDB session lookup failed.');
         }
     } else if (!sessionId.startsWith('XYMBOT~') && sessionId.length < 100) {
         console.warn('⚠️ MONGO_URI is not set! Custom session names require MONGO_URI in environment variables to load from MongoDB.');
@@ -313,13 +333,19 @@ loadPlugins();
 
 async function startBot() {
     // ─── LICENSE KEY VERIFICATION (WITH SECURE SESSION HASHING) ───────────────
-    const licenseKey = (global.LICENSE_KEY || process.env.LICENSE_KEY || '').trim();
-    const rawSessionId = (process.env.SESSION_ID || global.SESSION_ID || '').trim();
+    const licenseKey = (process.env.LICENSE_KEY || global.LICENSE_KEY || '').trim();
+    const rawSessionId = (process.env.SESSION_ID || process.env.SESSION_NAME || global.SESSION_ID || '').trim();
+    if (!licenseKey || !rawSessionId) {
+        console.error('Set LICENSE_KEY and SESSION_ID or SESSION_NAME before starting the bot.');
+        process.exit(1);
+    }
+    const normalized = rawSessionId.replace(/^XYMBOT~/i, '');
+    const identity = /^[a-z0-9][a-z0-9_-]{2,39}$/i.test(normalized) ? normalized.toLowerCase() : rawSessionId;
 
     const crypto = require('crypto');
-    const safeSessionId = rawSessionId
-        ? crypto.createHash('sha256').update(rawSessionId).digest('hex').substring(0, 32)
-        : 'unbound-session';
+    const safeSessionId = crypto.createHash('sha256').update(identity).digest('hex').slice(0, 32);
+
+
 
     if (licenseKey) {
         const licenseServer = (process.env.LICENSE_SERVER_URL || 'https://xymbot-pairing.onrender.com').replace(/\/+$/, '');
@@ -332,14 +358,19 @@ async function startBot() {
                 const controller = new AbortController();
                 const timeoutId = setTimeout(() => controller.abort(), 20000);
 
-                const verifyUrl = `${licenseServer}/api/verify-license?key=${encodeURIComponent(licenseKey)}&session=${encodeURIComponent(safeSessionId)}`;
+                const verifyUrl = new URL(licenseServer + '/api/verify-license');
+                if (verifyUrl.protocol !== 'https:') throw new Error('HTTPS required for license verification');
 
-                const response = await fetch(verifyUrl, { signal: controller.signal });
+                const response = await fetch(verifyUrl, {
+                    method: 'POST', redirect: 'error', signal: controller.signal,
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ key: licenseKey, session: safeSessionId })
+                });
                 clearTimeout(timeoutId);
 
                 const data = await response.json();
-
-                if (data.valid) {
+                if (response.status >= 500 || response.status === 429) throw new Error('License service unavailable');
+                if (response.ok && data.valid === true) {
                     console.log(`✅ License Key Verified! (${data.message || 'Active'})`);
                     licenseVerified = true;
                     break;
@@ -357,12 +388,12 @@ async function startBot() {
         }
 
         if (!licenseVerified) {
-            console.warn('⚠️  Could not reach license server after all retries. Proceeding in offline-verified mode.');
-            console.warn('⚠️  Please ensure LICENSE_KEY is valid — bot will restart if key is revoked on next check.');
+            console.error('License verification unavailable. Stopping startup.');
+            process.exit(1);
         }
-    } else {
-        console.log('ℹ️ No LICENSE_KEY set. Running in open mode.');
     }
+
+
 
     // ── Restore Session from MongoDB or Environment Variable ─────────────────
     await restoreSession();
@@ -1400,3 +1431,4 @@ conn.ev.on('messages.upsert', async (chatUpdate) => {
 }
 
 startBot();
+
