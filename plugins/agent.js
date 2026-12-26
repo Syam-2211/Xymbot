@@ -109,7 +109,7 @@ async (conn, mek, m, { from, q, isOwner, reply }) => {
     if (!isOwner) return reply('👑 Owner only.');
     if (!q) return reply('🤖 *Usage:* `.agent <describe the command you want>`\n*Example:* `.agent create a .qr command that generates a QR code image from text`');
 
-    const geminiKey = process.env.GEMINI_API_KEY || global.GEMINI_API_KEY;
+    const geminiKey = String(process.env.GEMINI_API_KEY || global.GEMINI_API_KEY || '').trim();
     if (!geminiKey || geminiKey.includes('your_gemini')) {
         return reply('❌ `GEMINI_API_KEY` is not configured.');
     }
@@ -117,22 +117,41 @@ async (conn, mek, m, { from, q, isOwner, reply }) => {
     await reply('🤖 *Agent is coding your plugin...*');
 
     try {
-        const models = ['gemini-2.5-flash', 'gemini-flash-latest', 'gemini-pro-latest'];
-        let rawText = null;
+        const models = ['gemini-3.8-flash', 'gemini-flash-latest'];
+        const failures = [];
+        let code;
         for (const model of models) {
+            let data;
             try {
-                const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${geminiKey}`;
-                const res = await axios.post(endpoint, {
+                const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
+                ({ data } = await axios.post(endpoint, {
                     contents: [{ role: 'user', parts: [{ text: `${SYSTEM_PROMPT}\n\nUSER REQUEST: ${q}` }] }]
-                }, { headers: { 'Content-Type': 'application/json' }, timeout: 30000 });
-                rawText = res.data?.candidates?.[0]?.content?.parts?.[0]?.text;
-                if (rawText) break;
-            } catch (_) {}
+                }, { headers: { 'x-goog-api-key': geminiKey }, timeout: 60000 }));
+            } catch (err) {
+                const http = err.response?.status;
+                const reason = {400: 'invalid request or key', 401: 'authentication failed',
+                    403: 'access denied', 404: 'model unavailable', 429: 'rate limit or quota',
+                    503: 'service unavailable'}[http];
+                const network = ['ECONNABORTED','ETIMEDOUT'].includes(err.code) ? 'timeout' : 'network error';
+                failures.push(`${model}: ${Number.isInteger(http) ? 'HTTP ' + http + ' ' + (reason || 'API error') : network}`);
+                if (http === 404 || http === 503) continue;
+                break;
+            }
+            const candidate = data?.candidates?.[0];
+            if (data?.promptFeedback?.blockReason || (candidate?.finishReason && candidate.finishReason !== 'STOP')) {
+                failures.push(model + (candidate?.finishReason === 'MAX_TOKENS' ? ': output truncated' : ': response blocked or incomplete'));
+                break;
+            }
+            const parts = candidate?.content?.parts;
+            const raw = Array.isArray(parts) ? parts.filter(p => !p?.thought && typeof p?.text === 'string').map(p => p.text).join('') : '';
+            code = extractCode(raw);
+            if (code) break;
+            failures.push(model + ': empty response');
         }
-
-        if (!rawText) return reply('❌ Gemini API did not return any code.');
-
-        const code = extractCode(rawText);
+        if (!code) {
+            console.warn('[agent]', failures.join('; '));
+            return reply('❌ Gemini: ' + failures.join('\n'));
+        }
         validateJsSyntax(code);
         const fileName = suggestFilename(code, q);
 
