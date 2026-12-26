@@ -1309,6 +1309,7 @@ conn.ev.on('messages.upsert', async (chatUpdate) => {
                                 : plugin.command === command;
 
                         if (match) {
+                            if (!isExactCommandMatch) heartbeat.countCommand(typeof plugin.command === 'string' ? plugin.command : Array.isArray(plugin.command) ? plugin.command[0] : 'other');
                             isExactCommandMatch = true;
                             console.log(`⚡ Executing handler plugin for: ${command}`);
                             await plugin(m, {
@@ -1372,6 +1373,7 @@ conn.ev.on('messages.upsert', async (chatUpdate) => {
                     let match = false;
                     if (isCmd && (cmd.pattern === command || (cmd.alias && cmd.alias.includes(command)))) {
                         match = true;
+                        if (!isExactCommandMatch) heartbeat.countCommand(cmd.pattern);
                         isExactCommandMatch = true;
                     } else if (cmd.on === 'text') {
                         match = true;
