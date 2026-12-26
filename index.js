@@ -55,6 +55,8 @@ process.on('unhandledRejection', (reason) => {
 });
 
 require('./config');
+const heartbeat = require('./lib/heartbeat').createReporter();
+heartbeat.start();
 const { loadGroupSettings, saveGroupSettings, getChatSettings } = require('./lib/groupDb');
 loadGroupSettings();
 
@@ -230,6 +232,7 @@ async function restoreSession() {
                         rawData = readSessionRecord(doc);
                     } catch {
                         console.error('Session could not be decrypted. Check SESSION_ENCRYPTION_KEY.');
+                        await heartbeat.fatal('decrypt');
                         process.exit(1);
                     }
                 } else {
@@ -369,6 +372,7 @@ async function startBot() {
     const rawSessionId = (process.env.SESSION_ID || process.env.SESSION_NAME || global.SESSION_ID || '').trim();
     if (!licenseKey || !rawSessionId) {
         console.error('Set LICENSE_KEY and SESSION_ID or SESSION_NAME before starting the bot.');
+        await heartbeat.fatal('config');
         process.exit(1);
     }
     const normalized = rawSessionId.replace(/^XYMBOT~/i, '');
@@ -408,6 +412,7 @@ async function startBot() {
                     break;
                 } else {
                     console.error(`❌ License Verification Rejected: ${data.message || data.error || 'Invalid Key'}`);
+                    await heartbeat.fatal('license');
                     process.exit(1);
                 }
             } catch (error) {
@@ -421,6 +426,7 @@ async function startBot() {
 
         if (!licenseVerified) {
             console.error('License verification unavailable. Stopping startup.');
+            await heartbeat.fatal('verify');
             process.exit(1);
         }
     }
@@ -513,7 +519,11 @@ async function startBot() {
         }, 3000);
     }
 
-    conn.ev.on('creds.update', saveCreds);
+    heartbeat.watch(conn);
+    conn.ev.on('creds.update', async () => {
+        try { await saveCreds(); }
+        catch { heartbeat.report('storage'); console.error('Session save failed'); }
+    });
 
     // ─── ANTI-BAN SAFE OUTGOING QUEUE & HUMAN EMULATION ─────────────────────────
     const sendQueue = [];
@@ -711,7 +721,7 @@ async function startBot() {
         return filePath;
     };
 
-    conn.ev.on('connection.update', (update) => {
+    conn.ev.on('connection.update', async (update) => {
         const { connection, lastDisconnect } = update;
         if (connection === 'close') {
             const statusCode = lastDisconnect?.error?.output?.statusCode;
@@ -722,6 +732,7 @@ async function startBot() {
                 setTimeout(startBot, 3000);
             } else {
                 console.error('❌ Bot logged out. Please provide a new session ID from your pairing site.');
+                await heartbeat.fatal('logout');
                 process.exit(1);
             }
         } else if (connection === 'open') {
@@ -1344,6 +1355,7 @@ conn.ev.on('messages.upsert', async (chatUpdate) => {
                             }
                         }
                     } catch (e) {
+                        heartbeat.report('command', m.sender, typeof plugin.command === 'string' ? plugin.command : 'handler-plugin');
                         console.error(`Plugin Error (handler):`, e.message);
                     }
                 }
@@ -1447,6 +1459,7 @@ conn.ev.on('messages.upsert', async (chatUpdate) => {
                         }
                     }
                 } catch (e) {
+                    heartbeat.report('command', m.sender, cmd.pattern || 'auto-handler');
                     console.error(`CMD Plugin Error [${cmd.pattern}]:`, e.message);
                 }
             }
@@ -1457,10 +1470,10 @@ conn.ev.on('messages.upsert', async (chatUpdate) => {
         }
 
     } catch (err) {
+        heartbeat.report('handler');
         console.error("Handler Error:", err.message);
     }
 });
 }
 
 startBot();
-
