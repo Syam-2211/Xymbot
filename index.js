@@ -133,19 +133,51 @@ function isValidCreds(filePath) {
 
 function readSessionRecord(doc) {
     const data = doc.sessionData || doc.sessionId;
-    if (!data.startsWith('v1.')) return data; // Support existing records during rollout.
-    const key = process.env.SESSION_ENCRYPTION_KEY || '';
-    if (!/^[a-f0-9]{64}$/i.test(key)) throw new Error('Missing session encryption key');
+
+    if (!data.startsWith('v1.') && !data.startsWith('v2.'))
+        return data;
+
+    const secret = (process.env.SESSION_ENCRYPTION_KEY || '').trim();
     const parts = data.split('.');
-    if (parts.length !== 4) throw new Error('Invalid session record');
-    const [iv, tag, body] = parts.slice(1).map(part => Buffer.from(part, 'base64'));
-    if (iv.length !== 12 || tag.length !== 16) throw new Error('Invalid session record');
-    const decipher = require('node:crypto').createDecipheriv('aes-256-gcm', Buffer.from(key, 'hex'), iv);
+    const isV2 = parts[0] === 'v2';
+
+    if (parts.length !== (isV2 ? 5 : 4))
+        throw new Error('Invalid session record');
+
+    const salt = isV2
+        ? Buffer.from(parts[1], 'base64')
+        : null;
+
+    if (isV2
+        ? (salt.length !== 16 || secret.length < 16)
+        : !/^[a-f0-9]{64}$/i.test(secret)) {
+        throw new Error('Invalid session key or salt');
+    }
+
+    const [iv, tag, body] = parts.slice(-3)
+        .map(part => Buffer.from(part, 'base64'));
+
+    if (iv.length !== 12 || tag.length !== 16)
+        throw new Error('Invalid session record');
+
+    const crypto = require('node:crypto');
+
+    const key = isV2
+        ? crypto.scryptSync(secret, salt, 32)
+        : Buffer.from(secret, 'hex');
+
+    const decipher = crypto.createDecipheriv(
+        'aes-256-gcm', key, iv
+    );
+
     decipher.setAAD(Buffer.from(doc.sessionName));
     decipher.setAuthTag(tag);
-    return Buffer.concat([decipher.update(body), decipher.final()]).toString('utf8');
-}
 
+    return Buffer.concat([
+        decipher.update(body),
+        decipher.final()
+    ]).toString('utf8');
+}
 async function restoreSession() {
     const credsPath = path.join(sessionDir, 'creds.json');
     if (isValidCreds(credsPath)) {
